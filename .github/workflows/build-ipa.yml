@@ -1,0 +1,30 @@
+name: Build Reloc IPA (unsigned)
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen and generate project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -list -project Reloc.xcodeproj
+      - name: Build unsigned
+        run: |
+          xcodebuild -project Reloc.xcodeproj -scheme Reloc -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY= CODE_SIGN_STYLE=Manual build
+      - name: Package IPA
+        run: |
+          APP=$(find build -type d -name '*.app' | head -n 1)
+          echo "APP=$APP"
+          test -n "$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r Reloc-unsigned.ipa Payload
+          ls -l Reloc-unsigned.ipa
+          md5 Reloc-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Reloc-unsigned-ipa
+          path: Reloc-unsigned.ipa
